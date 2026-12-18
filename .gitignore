@@ -1,0 +1,76 @@
+# =========================
+# Environment & Secrets
+# =========================
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+/secrets/
+backend/secrets/
+
+# =========================
+# Python & Backend (Scoped)
+# =========================
+**/__pycache__/
+*.py[cod]
+*$py.class
+backend/.venv/
+backend/venv/
+backend/env/
+.venv/
+.uv-cache/
+backend/build/
+backend/dist/
+backend/*.egg-info/
+backend/.eggs/
+backend/wheels/
+backend/.pytest_cache/
+backend/.mypy_cache/
+backend/.ruff_cache/
+backend/.coverage
+backend/htmlcov/
+.pytest_cache/
+
+# =========================
+# Temporary Uploads & Local Databases
+# =========================
+backend/uploads/
+backend/storage/
+backend/data/
+backend/tmp/
+backend/*.tmp
+backend/*.db
+backend/*.sqlite
+backend/*.sqlite3
+backend/*.sqlite3-journal
+backend/*.sqlite-wal
+backend/*.sqlite-shm
+*.db
+*.sqlite
+*.sqlite3
+
+# =========================
+# Node / Frontend (Vite + React)
+# =========================
+frontend/node_modules/
+frontend/dist/
+frontend/dist-ssr/
+frontend/logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.local
+
+# =========================
+# Editors & OS Artifacts
+# =========================
+.vscode/*
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+*.sw?
