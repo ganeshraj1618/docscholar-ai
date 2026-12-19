@@ -22,6 +22,7 @@ export function DocumentSidebar({
   onUploadFile,
   onDeleteDocument,
   isUploading,
+  isDeleting,
   uploadError,
   isMobileOpen,
   onCloseMobile,
@@ -61,7 +62,7 @@ export function DocumentSidebar({
               {formatMegabytes(totalUsedBytes)}/{DOCUMENT_LIMITS.maxSessionStorageMb} MB
             </p>
           </div>
-          <button
+                      <button
             type="button"
             onClick={onCloseMobile}
             className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 lg:hidden"
@@ -198,7 +199,8 @@ export function DocumentSidebar({
                         e.stopPropagation()
                         onDeleteDocument(doc.document_id)
                       }}
-                      className="rounded p-1 text-slate-400 opacity-75 hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100"
+                      disabled={isDeleting || isUploading}
+                      className="rounded p-1 text-slate-400 opacity-75 hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 disabled:cursor-not-allowed disabled:opacity-40"
                       aria-label={`Remove ${doc.original_name}`}
                       title="Remove document"
                     >

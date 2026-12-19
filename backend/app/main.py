@@ -15,6 +15,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.api.documents import _cached_storage, router as documents_router
+from app.api.questions import router as questions_router
 from app.core.config import Settings, get_settings
 from app.core.session import SESSION_HEADER_NAME
 
@@ -166,6 +167,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     )
 
     application.include_router(documents_router)
+    application.include_router(questions_router)
 
     @application.get("/health", tags=["system"])
     def health_check() -> dict[str, str]:

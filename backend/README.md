@@ -2,8 +2,7 @@
 
 FastAPI backend foundation for **DocScholar AI**, providing secure PDF upload, validation, temporary local storage, SQLite metadata persistence, page-level text extraction, and usability classification.
 
-> **Current scope (Phase 2):** PDF ingestion, text extraction, and security hardening only.
-> OCR, text chunking, TF-IDF retrieval/indexing, embeddings, Gemini integration, RAG, and LaTeX generation are **not** implemented yet.
+> **Current scope:** Local PDF ingestion and Gemini question answering over one selected document's extracted page text. OCR, chunking, retrieval indexes, embeddings, and backend LaTeX generation are not implemented.
 
 ---
 
@@ -14,6 +13,7 @@ FastAPI backend foundation for **DocScholar AI**, providing secure PDF upload, v
 * **Multipart Upload:** `python-multipart`
 * **Storage:** Local filesystem (`backend/uploads/`) + standard-library SQLite (`backend/data/docscholar.db`)
 * **Testing:** `pytest` + `httpx` (`TestClient`)
+* **AI:** Official `google-genai` Python SDK; the API key remains on the backend.
 
 ---
 
@@ -21,12 +21,12 @@ FastAPI backend foundation for **DocScholar AI**, providing secure PDF upload, v
 
 ```bash
 # 1. Create Python 3.12 virtual environment (if not already present)
-uv venv backend/.venv --python 3.12
+.tools/uv-bin/uv venv backend/.venv --python 3.12
 
 # 2. Install pinned dependencies
-uv pip install --python backend/.venv/bin/python -r backend/requirements.txt
+.tools/uv-bin/uv pip install --python backend/.venv/bin/python -r backend/requirements.txt
 
-# 3. Copy environment template (never commit .env)
+# 3. Copy environment template (never commit .env), then set GEMINI_API_KEY in backend/.env
 cp backend/.env.example backend/.env
 
 # 4. Start the backend locally
@@ -59,7 +59,12 @@ Interactive OpenAPI docs are available locally at `http://127.0.0.1:8000/docs`.
 | `UPLOAD_RATE_LIMIT_REQUESTS` | `5` | Max uploads per rate-limit window |
 | `UPLOAD_RATE_LIMIT_WINDOW_SECONDS` | `60` | Rate-limit sliding window (seconds) |
 | `RATE_LIMIT_MAX_KEYS` | `10000` | Cap on in-memory rate-limiter buckets |
-| `GEMINI_API_KEY` | *(placeholder)* | Optional secret (reserved for Phase 4; masked with `SecretStr`) |
+| `GEMINI_API_KEY` | *(placeholder)* | Backend-only secret required for Q&A; masked with `SecretStr` |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Configurable economical Flash-Lite model |
+| `GEMINI_TIMEOUT_SECONDS` | `30` | Provider request timeout (max 120 seconds) |
+| `QA_MAX_CONTEXT_CHARS` | `60000` | Maximum page-labelled document text sent per question (max configurable 100000) |
+| `QA_RATE_LIMIT_REQUESTS` | `10` | Maximum Q&A requests per session and client IP per window |
+| `QA_RATE_LIMIT_WINDOW_SECONDS` | `60` | Q&A rate-limit window |
 
 ---
 
@@ -109,6 +114,29 @@ curl -X POST http://127.0.0.1:8000/api/documents/upload \
 
 Other error codes: `401 INVALID_SESSION_TOKEN`, `400 INVALID_FILE_EXTENSION`, `400 EMPTY_FILE`, `400 INVALID_PDF`, `413 FILE_TOO_LARGE`, `413 REQUEST_BODY_TOO_LARGE`, `422 ENCRYPTED_PDF_NOT_SUPPORTED`, `422 PDF_PAGE_LIMIT_EXCEEDED`, `409 SESSION_DOCUMENT_LIMIT_EXCEEDED`, `409 SESSION_STORAGE_LIMIT_EXCEEDED`, `429 RATE_LIMIT_EXCEEDED` (with `Retry-After`), `500 STORAGE_ERROR` / `EXTRACTION_ERROR`.
 
+### `GET /api/documents`
+Requires `X-Session-Token`; returns an array of the session's unexpired documents. Each item has `document_id`, `original_name`, `file_size_bytes`, `page_count`, `indexed_pages`, `skipped_pages` (a list of page numbers), `status`, `uploaded_at`, and `expires_at`. It never returns extracted text, internal paths, or session hashes.
+
+### `DELETE /api/documents/{document_id}`
+Requires `X-Session-Token` and ownership. Deletes the document, its extracted pages, and its local PDF. Returns `{"deleted":true,"document_id":"..."}`. Unknown or foreign documents return `404 DOCUMENT_NOT_FOUND`; expired documents return `410 DOCUMENT_EXPIRED`.
+
+### `POST /api/questions/ask`
+Requires `X-Session-Token`. The JSON request is:
+
+```json
+{"document_id":"63c5f17b-2254-485c-9d7d-cf2ada1b7b28","question":"What is the main finding?","history":[{"question":"What is the topic?","answer":"The document discusses ..."}]}
+```
+
+`question` is 1–1000 nonblank characters. `history` is optional and limited to four turns, each with a 1–1000-character question and 1–2000-character answer. Success returns:
+
+```json
+{"document_id":"63c5f17b-2254-485c-9d7d-cf2ada1b7b28","answer":"The document says ...","model":"gemini-3.5-flash-lite"}
+```
+
+The backend reads only usable pages for the owned, non-expired PDF from SQLite and sends page-labelled text directly to Gemini. It rejects documents above the context limit rather than truncating them. No citations are generated or verified. The backend returns structured `detail.error_code` and `detail.message` errors: `401 INVALID_SESSION_TOKEN`, `404 DOCUMENT_NOT_FOUND`, `410 DOCUMENT_EXPIRED`, `409 NO_USABLE_TEXT`, `413 DOCUMENT_CONTEXT_TOO_LARGE`, `422` for invalid input, `429 RATE_LIMIT_EXCEEDED` or `GEMINI_RATE_LIMITED`, `503 GEMINI_NOT_CONFIGURED`, `502 GEMINI_AUTH_ERROR` / `GEMINI_MODEL_UNAVAILABLE` / `GEMINI_NETWORK_ERROR` / `GEMINI_PROVIDER_ERROR` / `GEMINI_EMPTY_RESPONSE`, and `504 GEMINI_TIMEOUT`.
+
+To configure a real key, obtain one from Google AI Studio, copy `.env.example` to `backend/.env`, and replace the `GEMINI_API_KEY` placeholder there. Keep `backend/.env` private; never put the key in a `VITE_` variable or frontend file. Automated tests mock Gemini and make no provider calls. A live call requires a valid key and network access.
+
 ---
 
 ## Validation, Classification & Security
@@ -130,4 +158,4 @@ Other error codes: `401 INVALID_SESSION_TOKEN`, `400 INVALID_FILE_EXTENSION`, `4
 * Startup recovery assumes a single-worker MVP architecture.
 * `page.get_images(full=False)` is a heuristic, not definitive scanned-PDF detection.
 * `pymupdf==2.3` bundles ML layout packages (`onnxruntime`, `numpy`); switching to `pymupdf-lite==2.3` is deferred until Phase 8 deployment optimization.
-* Deferred: OCR, document list/delete endpoints, chunking, TF-IDF retrieval, embeddings, Gemini LLM client, RAG Q&A, LaTeX `.tex` export, and frontend integration.
+* Deferred: OCR, chunking, retrieval, embeddings, backend LaTeX `.tex` export, and frontend integration.

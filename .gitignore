@@ -21,6 +21,7 @@ backend/venv/
 backend/env/
 .venv/
 .uv-cache/
+.tools/
 backend/build/
 backend/dist/
 backend/*.egg-info/

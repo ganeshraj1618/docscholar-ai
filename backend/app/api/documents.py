@@ -2,6 +2,7 @@
 
 from functools import lru_cache
 from pathlib import Path
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 
@@ -10,10 +11,16 @@ from app.core.rate_limiter import UploadRateLimiter
 from app.core.security import DocumentError
 from app.core.session import hash_session_token, require_session_token
 from app.core.storage import DocumentStorage
-from app.schemas.document import DocumentUploadResponse
+from app.schemas.document import DocumentListItem, DocumentUploadResponse
 from app.services.document_service import store_uploaded_pdf
 
 router = APIRouter(prefix="/api/documents", tags=["documents"])
+
+
+def _as_http_error(exc: DocumentError) -> HTTPException:
+    return HTTPException(exc.status_code, detail={
+        "error_code": exc.error_code, "message": exc.message,
+    })
 
 
 @lru_cache
@@ -86,10 +93,36 @@ async def upload_document(
             storage=storage,
         )
     except DocumentError as exc:
-        raise HTTPException(
-            status_code=exc.status_code,
-            detail={
-                "error_code": exc.error_code,
-                "message": exc.message,
-            },
-        ) from exc
+        raise _as_http_error(exc) from exc
+
+
+@router.get("", response_model=list[DocumentListItem])
+def list_documents(
+    session_token: str = Depends(require_session_token),
+    storage: DocumentStorage = Depends(get_document_storage),
+) -> list[DocumentListItem]:
+    """Return active documents for this session only."""
+    result = []
+    for row in storage.list_documents(session_token):
+        result.append(DocumentListItem(
+            document_id=row["document_id"], original_name=row["original_name"],
+            file_size_bytes=row["file_size_bytes"], page_count=row["page_count"],
+            indexed_pages=row["usable_pages"],
+            skipped_pages=sorted(int(number) for number in (row["skipped_page_numbers"] or "").split(",") if number),
+            status=row["status"], uploaded_at=row["created_at"], expires_at=row["expires_at"],
+        ))
+    return result
+
+
+@router.delete("/{document_id}")
+def delete_document(
+    document_id: UUID,
+    session_token: str = Depends(require_session_token),
+    storage: DocumentStorage = Depends(get_document_storage),
+) -> dict[str, object]:
+    """Remove an owned, non-expired PDF and its extracted pages."""
+    try:
+        storage.delete_owned_document(str(document_id), session_token)
+    except DocumentError as exc:
+        raise _as_http_error(exc) from exc
+    return {"deleted": True, "document_id": str(document_id)}

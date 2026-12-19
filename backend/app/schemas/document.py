@@ -17,3 +17,15 @@ class DocumentUploadResponse(BaseModel):
     status: str
     uploaded_at: str
     expires_at: str
+
+
+class DocumentListItem(BaseModel):
+    document_id: str
+    original_name: str
+    file_size_bytes: int
+    page_count: int
+    indexed_pages: int
+    skipped_pages: list[int]
+    status: str
+    uploaded_at: str
+    expires_at: str

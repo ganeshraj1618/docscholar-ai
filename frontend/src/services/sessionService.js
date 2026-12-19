@@ -2,6 +2,7 @@
 // Kept isolated from React components so state persists across page refreshes cleanly.
 
 const SESSION_TOKEN_KEY = 'docscholar_session_token'
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 
 function generateCryptoToken() {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
@@ -20,7 +21,7 @@ function generateCryptoToken() {
 export function getOrCreateSessionToken() {
   try {
     const existing = localStorage.getItem(SESSION_TOKEN_KEY)
-    if (existing && existing.length >= 16) {
+    if (existing && UUID_V4.test(existing)) {
       return existing
     }
     const freshToken = generateCryptoToken()

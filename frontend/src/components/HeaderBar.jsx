@@ -1,11 +1,10 @@
-import { BookOpen, FileText, PanelRight } from 'lucide-react'
+import { BookOpen, FileText } from 'lucide-react'
 import { BackendStatusBadge } from './BackendStatusBadge.jsx'
 
 export function HeaderBar({
   backendStatus,
   onRetryHealth,
   onOpenDocsDrawer,
-  onOpenInspectorDrawer,
   activeDocumentName,
 }) {
   return (
@@ -32,7 +31,7 @@ export function HeaderBar({
             <p className="hidden truncate text-xs text-slate-500 sm:block">
               {activeDocumentName
                 ? `Active: ${activeDocumentName}`
-                : 'Grounded Document Q&A & LaTeX Generator'}
+                : 'Grounded Document Q&A'}
             </p>
           </div>
         </div>
@@ -41,15 +40,6 @@ export function HeaderBar({
       <div className="flex items-center gap-2">
         <BackendStatusBadge status={backendStatus} onRetry={onRetryHealth} />
 
-        <button
-          type="button"
-          onClick={onOpenInspectorDrawer}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 lg:hidden"
-          aria-label="Open sources and LaTeX panel"
-        >
-          <PanelRight className="h-4 w-4 text-indigo-600" />
-          <span className="hidden sm:inline">Sources &amp; TeX</span>
-        </button>
       </div>
     </header>
   )

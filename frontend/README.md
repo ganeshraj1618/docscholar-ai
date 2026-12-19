@@ -1,16 +1,22 @@
-# React + Vite
+# DocScholar AI frontend
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+The React/Vite app connects directly to the local FastAPI backend. It does not contain a Gemini key or use mock answers.
 
-Currently, two official plugins are available:
+From the project root, start the backend:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+```bash
+backend/.venv/bin/uvicorn app.main:app --app-dir backend --host 127.0.0.1 --port 8000
+```
 
-## React Compiler
+In another terminal, start the frontend:
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+```bash
+cd frontend
+npm run dev -- --host localhost --port 5173
+```
 
-## Expanding the Oxlint configuration
+Open `http://localhost:5173`. The default backend URL is `http://localhost:8000`. To change it, set `VITE_API_BASE_URL` in `frontend/.env.local` (see `.env.example`) and restart Vite. The backend's `ALLOWED_ORIGINS` must include the exact frontend origin. Keep `GEMINI_API_KEY` only in `backend/.env`.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+The browser keeps a UUID v4 session token and per-document chat history in localStorage. The backend retains uploaded documents until deletion or expiry; expired documents must be re-uploaded. Answers are generated from extracted PDF text. Citations, source snippets, and LaTeX export are not supported in this local version.
+
+Build and check the frontend with `npm run build` and `npm run lint`.

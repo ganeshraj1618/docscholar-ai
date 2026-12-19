@@ -449,6 +449,49 @@ class DocumentStorage:
             finally:
                 conn.close()
 
+    def list_documents(self, session_token: str) -> list[dict]:
+        """List only active documents owned by the session, with page counts."""
+        self.initialize()
+        with self._lock:
+            conn = self._connect()
+            try:
+                rows = conn.execute(
+                    """SELECT d.document_id, d.original_name, d.file_size_bytes,
+                              d.page_count, d.status, d.created_at, d.expires_at,
+                              COALESCE(SUM(CASE WHEN p.is_usable = 1 THEN 1 ELSE 0 END), 0) AS usable_pages,
+                              GROUP_CONCAT(CASE WHEN p.is_usable = 0 THEN p.page_number END) AS skipped_page_numbers
+                       FROM documents d LEFT JOIN document_pages p ON p.document_id = d.document_id
+                       WHERE d.session_token = ? AND d.status != 'failed' AND d.expires_at > ?
+                       GROUP BY d.document_id ORDER BY d.created_at DESC""",
+                    (hash_session_token(session_token), datetime.now(timezone.utc).isoformat()),
+                ).fetchall()
+                return [dict(row) for row in rows]
+            finally:
+                conn.close()
+
+    def delete_owned_document(self, document_id: str, session_token: str) -> None:
+        """Delete an owned active document and its PDF without trusting a stored path."""
+        self.initialize()
+        with self._lock:
+            conn = self._connect()
+            try:
+                conn.execute("BEGIN IMMEDIATE")
+                row = self._require_owned_active_document(conn, document_id, session_token)
+                if row["status"] == "extracting":
+                    raise DocumentError(409, "DOCUMENT_BUSY", "Document extraction is still in progress.")
+                conn.execute("DELETE FROM documents WHERE document_id = ? AND session_token = ?",
+                             (document_id, hash_session_token(session_token)))
+                conn.execute("COMMIT")
+            except Exception:
+                conn.execute("ROLLBACK")
+                raise
+            finally:
+                conn.close()
+        try:
+            self.build_safe_storage_path(document_id).unlink(missing_ok=True)
+        except OSError:
+            logger.warning("Failed to remove deleted PDF file.")
+
     def cleanup_expired_documents(self, now_utc: datetime | None = None) -> int:
         """Remove expired document rows, cascaded page rows, and stored PDF files.
 

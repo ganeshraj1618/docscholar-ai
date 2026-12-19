@@ -44,8 +44,13 @@ class Settings(BaseSettings):
     upload_dir: Path = Field(default=BACKEND_DIR / "uploads")
     database_path: Path = Field(default=BACKEND_DIR / "data" / "docscholar.db")
 
-    # Optional during Phase 2; wrapped in SecretStr to prevent accidental logging.
+    # Keep the provider credential on the backend and out of logs/responses.
     gemini_api_key: SecretStr | None = None
+    gemini_model: str = Field(default="gemini-3.5-flash-lite", min_length=1)
+    gemini_timeout_seconds: int = Field(default=30, gt=0, le=120)
+    qa_max_context_chars: int = Field(default=60_000, gt=0, le=100_000)
+    qa_rate_limit_requests: int = Field(default=10, gt=0)
+    qa_rate_limit_window_seconds: int = Field(default=60, gt=0)
 
     @field_validator("allowed_origins")
     @classmethod
